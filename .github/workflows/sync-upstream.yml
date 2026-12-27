@@ -1,7 +1,7 @@
 name: Sync upstream and notify hub
 
 # D10 owner directive — wrong-nebula/sculta fork mirror (deployed to the FORK
-# Korrnals/sculta, never to wrong-nebula). Keeps the fork current with the
+# vesmaro/sculta, never to wrong-nebula). Keeps the fork current with the
 # third-party upstream and fires the same upstream-released notify the owned
 # repos send, so the hub's upstream-currency-audit treats sculta like the rest.
 #
@@ -98,7 +98,8 @@ jobs:
           # upstream sha; the fork's tag must mark the fork's own sync state
           git tag -d "${TAG}" || true
           git tag "${TAG}" HEAD
-          git push origin "refs/tags/${TAG}"
+          # fork tag is the fork's own sync marker (deliberate move, see comment above)
+          git push --force origin "refs/tags/${TAG}"
 
       - name: Create the fork release
         run: |
@@ -118,7 +119,7 @@ jobs:
             -X POST \
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/Korrnals/sculta/releases \
+            https://api.github.com/repos/vesmaro/sculta/releases \
             --data "$payload")
           if [ "$code" != "201" ]; then
             echo "::error::fork release creation returned HTTP $code (expected 201)" >&2
