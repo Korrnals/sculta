@@ -85,6 +85,9 @@ jobs:
         if: env.FORK_HAS_TAG != 'true'
         run: |
           set -euo pipefail
+          # merge --no-ff needs a committer identity; runner has none (128 fix 2026-12-28)
+          git config user.name "Korrnals"
+          git config user.email "Korrnals@users.noreply.github.com"
           BRANCH=$(git rev-parse --abbrev-ref HEAD)
           echo "syncing upstream/main into ${BRANCH}"
           if git merge --ff-only upstream/main 2>/dev/null; then
