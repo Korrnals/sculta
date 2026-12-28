@@ -60,24 +60,29 @@ jobs:
           echo "RELEASE_URL=$RELEASE_URL" >> "$GITHUB_ENV"
           echo "upstream latest release: $TAG ($RELEASE_URL)"
 
-      - name: Skip when the fork already carries this tag
+      - name: Detect whether the fork already carries this tag
         run: |
           set -euo pipefail
-          # checked BEFORE fetching upstream refs, so upstream tags fetched in
-          # the next step cannot false-positive as "fork already has it"
-          if git rev-parse -q --verify "refs/tags/${TAG}" > /dev/null; then
-            echo "fork already has tag ${TAG} — no new upstream release, exiting"
-            exit 0
+          # actions/checkout does not fetch tags into the runner clone, so a
+          # local rev-parse can never see the fork's own tags — ask the remote
+          # directly (also immune to upstream refs fetched in later steps).
+          if [ -n "$(git ls-remote origin "refs/tags/${TAG}")" ]; then
+            echo "fork already has tag ${TAG} — nothing new to sync"
+            echo "FORK_HAS_TAG=true" >> "$GITHUB_ENV"
+          else
+            echo "tag ${TAG} is new for the fork — syncing"
+            echo "FORK_HAS_TAG=false" >> "$GITHUB_ENV"
           fi
-          echo "tag ${TAG} is new for the fork — syncing"
 
       - name: Fetch upstream
+        if: env.FORK_HAS_TAG != 'true'
         run: |
           set -euo pipefail
           git remote add upstream https://github.com/wrong-nebula/sculta.git
           git fetch upstream --tags --force
 
       - name: Merge upstream/main into the fork default branch
+        if: env.FORK_HAS_TAG != 'true'
         run: |
           set -euo pipefail
           BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -91,6 +96,7 @@ jobs:
           echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
 
       - name: Push branch and copy the release tag
+        if: env.FORK_HAS_TAG != 'true'
         run: |
           set -euo pipefail
           git push origin "HEAD:${BRANCH}"
@@ -102,6 +108,7 @@ jobs:
           git push --force origin "refs/tags/${TAG}"
 
       - name: Create the fork release
+        if: env.FORK_HAS_TAG != 'true'
         run: |
           set -euo pipefail
           # name/body come from the upstream release object persisted earlier
@@ -129,6 +136,7 @@ jobs:
           echo "fork release published: $TAG"
 
       - name: Notify hub (repository_dispatch upstream-released)
+        if: env.FORK_HAS_TAG != 'true'
         env:
           HUB_NOTIFY_TOKEN: ${{ secrets.HUB_NOTIFY_TOKEN }}
         run: |
